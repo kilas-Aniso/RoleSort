@@ -250,3 +250,5 @@ Every config is checked before training, so the agent cannot ask for a model too
 ## Plan changes
 
 - 2026-12-13: Open question answered. InternshipWatch's SQLite does **not** store descriptions (`jobs` table: source, company, job_id, title, location, url, first_seen, fingerprint), and its scrapers drop them. Fallback applies: `export_postings.py` pulls descriptions fresh from the board APIs.
+- 2026-12-13: Decisions. Workday is left out of the export (descriptions need one browser visit per posting). The company split happens **before** hand-labeling, so labeled validation and test postings come only from companies held out of training. The fit flag (`fit_flag.py` and its precision and recall) goes in the week 3 buffer.
+- 2026-12-13: First export: 3,328 postings from 17 companies, all with descriptions (see `reports/export_summary.json`). Three companies (Databricks, Stripe, MongoDB) are 60% of postings, which matters for the company split.
