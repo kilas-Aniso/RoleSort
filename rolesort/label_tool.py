@@ -1,0 +1,221 @@
+"""Hand-labeling tool: choose which postings to label, then label them one key at a time.
+
+    python -m rolesort.label_tool sample            # once: pick the 300 postings
+    python -m rolesort.label_tool label             # label them (resumes where you stopped)
+    python -m rolesort.label_tool label --round 2   # week 3: relabel 50 test postings blind
+    python -m rolesort.label_tool status            # progress counts
+
+Keys: 1 AI/ML, 2 Software, 3 Data, 4 Other, s skip, b back one, q save and quit.
+
+Sampling (seeded, from the frozen split):
+- validation: 100 postings from validation companies, 40 with vague titles and
+  15 of each weak-label class
+- test: 200 postings from test companies, 80 with vague titles and 30 of each
+  weak-label class
+Weak labels are used only to make sure every class shows up. They are never
+shown while labeling, and your label follows the description, not the weak label.
+The two splits are shuffled together, so any drift in how you label as you go
+affects both the same way.
+
+Files (in labels/, committed: posting IDs and labels only, no text):
+    to_label.csv      the 300 postings, in labeling order
+    hand_labels.csv   your round-1 labels
+    relabel.csv       your round-2 labels (agreement check)
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import random
+import shutil
+import sys
+import textwrap
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
+
+from rolesort.weak_labels import LABELS
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+FROZEN = REPO_ROOT / "data" / "frozen" / "postings.jsonl"
+LABELS_DIR = REPO_ROOT / "labels"
+TO_LABEL = LABELS_DIR / "to_label.csv"
+ROUND_FILES = {1: LABELS_DIR / "hand_labels.csv", 2: LABELS_DIR / "relabel.csv"}
+
+SEED = 13
+SAMPLE_PLAN = {
+    "val": {"vague": 40, "per_class": 15},
+    "test": {"vague": 80, "per_class": 30},
+}
+RELABEL_COUNT = 50
+
+KEYMAP = {"1": "AI/ML", "2": "Software", "3": "Data", "4": "Other", "s": "SKIP"}
+FIELDS = ["posting_id", "label", "labeled_at"]
+
+
+# ---------------------------------------------------------------- sampling
+
+
+def sample_for_labeling(records: list[dict], seed: int = SEED) -> list[dict]:
+    """Choose the postings to hand-label. Returns rows of {posting_id, split}, shuffled."""
+    rng = random.Random(seed)
+    chosen = []
+    for split, plan in SAMPLE_PLAN.items():
+        pool = sorted((r for r in records if r["split"] == split), key=lambda r: r["posting_id"])
+        groups = {cat: [r for r in pool if (r["weak_label"] or "vague") == cat] for cat in (*LABELS, "vague")}
+        wanted = {"vague": plan["vague"], **{label: plan["per_class"] for label in LABELS}}
+        for cat, n in wanted.items():
+            if len(groups[cat]) < n:
+                raise ValueError(f"{split}: only {len(groups[cat])} {cat} postings, need {n}")
+            chosen += [{"posting_id": r["posting_id"], "split": split} for r in rng.sample(groups[cat], n)]
+    rng.shuffle(chosen)
+    return chosen
+
+
+def sample_relabel(labeled: list[dict], to_label: list[dict], n: int = RELABEL_COUNT, seed: int = SEED) -> list[dict]:
+    """Choose n labeled test postings (not skipped) for the blind relabel round."""
+    test_ids = {r["posting_id"] for r in to_label if r["split"] == "test"}
+    eligible = sorted(r["posting_id"] for r in labeled if r["posting_id"] in test_ids and r["label"] != "SKIP")
+    if len(eligible) < n:
+        raise ValueError(f"only {len(eligible)} labeled test postings, need {n}")
+    picked = random.Random(seed + 1).sample(eligible, n)
+    return [{"posting_id": pid, "split": "test"} for pid in picked]
+
+
+# ------------------------------------------------------------- label state
+
+
+def read_csv(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with path.open(newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def write_csv(path: Path, rows: list[dict], fields: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    tmp.replace(path)
+
+
+def remaining(queue: list[dict], labels: list[dict]) -> list[dict]:
+    """Postings in the queue that have no label yet, in queue order."""
+    done = {r["posting_id"] for r in labels}
+    return [r for r in queue if r["posting_id"] not in done]
+
+
+def apply_key(key: str, posting_id: str, labels: list[dict], now: str) -> tuple[list[dict], str]:
+    """Return (new labels, action) for one key press. action is label, undo, quit or ignore."""
+    key = key.lower()
+    if key in KEYMAP:
+        return labels + [{"posting_id": posting_id, "label": KEYMAP[key], "labeled_at": now}], "label"
+    if key == "b":
+        return labels[:-1], "undo"
+    if key == "q":
+        return labels, "quit"
+    return labels, "ignore"
+
+
+# ---------------------------------------------------------------- terminal
+
+
+def read_key() -> str:
+    """Read one key press without Enter (falls back to a line of input)."""
+    if not sys.stdin.isatty():
+        return (sys.stdin.readline().strip() or "q")[0]
+    import termios  # noqa: PLC0415  (Unix only)
+    import tty  # noqa: PLC0415
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        return sys.stdin.read(1)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+def render(posting: dict, done: int, total: int) -> str:
+    width = min(shutil.get_terminal_size().columns, 100)
+    body = "\n".join(
+        textwrap.fill(line, width) if line.strip() else "" for line in posting["description"].splitlines()
+    )
+    rule = "─" * width
+    keys = "  ".join(f"[{k}] {v}" for k, v in KEYMAP.items()) + "  [b] back  [q] quit"
+    return (
+        f"{rule}\n{done + 1}/{total}   {posting['company']}   {posting.get('location', '')}\n"
+        f"TITLE: {posting['title']}\n{rule}\n{body}\n{rule}\n{keys}\n> "
+    )
+
+
+def run_labeling(round_no: int) -> None:
+    postings = {r["posting_id"]: r for r in map(json.loads, FROZEN.open(encoding="utf-8"))}
+    to_label = read_csv(TO_LABEL)
+    if not to_label:
+        raise SystemExit("No labels/to_label.csv yet. Run: python -m rolesort.label_tool sample")
+    queue = to_label
+    if round_no == 2:
+        queue = sample_relabel(read_csv(ROUND_FILES[1]), to_label)
+
+    path = ROUND_FILES[round_no]
+    labels = read_csv(path)
+    while True:
+        todo = remaining(queue, labels)
+        if not todo:
+            print(f"\nAll {len(queue)} postings labeled. Saved to {path}.")
+            return
+        current = todo[0]
+        os.system("clear")
+        print(render(postings[current["posting_id"]], len(queue) - len(todo), len(queue)), end="", flush=True)
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        # "b" removes the most recent label, so that posting comes back next.
+        labels, action = apply_key(read_key(), current["posting_id"], labels, now)
+        if action == "quit":
+            print(f"\nSaved. {len(queue) - len(remaining(queue, labels))}/{len(queue)} done.")
+            return
+        write_csv(path, labels, FIELDS)  # save after every key, so nothing is lost
+
+
+def status() -> None:
+    to_label = read_csv(TO_LABEL)
+    split_of = {r["posting_id"]: r["split"] for r in to_label}
+    for round_no, path in ROUND_FILES.items():
+        labels = read_csv(path)
+        per_split = Counter(split_of.get(r["posting_id"], "?") for r in labels)
+        print(f"round {round_no}: {len(labels)} labeled ({dict(per_split)}), "
+              f"{sum(r['label'] == 'SKIP' for r in labels)} skipped")
+    print(f"to label: {len(to_label)} ({dict(Counter(r['split'] for r in to_label))})")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Hand-labeling tool.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sample = sub.add_parser("sample", help="choose the postings to label (once)")
+    sample.add_argument("--force", action="store_true")
+    label = sub.add_parser("label", help="label postings one key at a time")
+    label.add_argument("--round", type=int, choices=(1, 2), default=1)
+    sub.add_parser("status", help="show progress")
+    args = parser.parse_args(argv)
+
+    if args.command == "sample":
+        if TO_LABEL.exists() and not args.force:
+            raise SystemExit("labels/to_label.csv already exists; pass --force to resample.")
+        records = [json.loads(line) for line in FROZEN.open(encoding="utf-8")]
+        rows = sample_for_labeling(records)
+        write_csv(TO_LABEL, rows, ["posting_id", "split"])
+        print(f"Wrote {len(rows)} postings to {TO_LABEL}: {dict(Counter(r['split'] for r in rows))}")
+    elif args.command == "label":
+        run_labeling(args.round)
+    else:
+        status()
+
+
+if __name__ == "__main__":
+    main()

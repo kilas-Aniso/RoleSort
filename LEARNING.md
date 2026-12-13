@@ -49,3 +49,16 @@ The split only used weak labels and title vagueness, never hand labels or model 
 - *Why split by company instead of randomly?* Postings from one company share boilerplate and team names. A random split puts near-identical text on both sides, so test scores go up without the model getting any better. A company split tests on unseen companies, like real use.
 - *Why dedup before splitting?* A duplicate on both sides of a split is a test answer the model has already seen. Within training, duplicates also over-weight whichever jobs a company posts in many cities.
 - *How do you prove the test set didn't change?* The split is seeded and its posting IDs are committed with a SHA-256 hash per split. The script refuses to overwrite an existing split without `--force`.
+
+## Week 1, task 4 (tool part): labeling tool and sampling (2026-12-13)
+
+**What we built.** `rolesort/label_tool.py` has three parts. `sample` picks the 300 postings once, with a fixed seed: 100 validation postings from validation companies (40 vague titles plus 15 per weak-label class) and 200 test postings from test companies (80 vague titles plus 30 per class), shuffled together. `label` shows one posting at a time and takes one key press, saving after every key so nothing is lost if you quit. It resumes where you stopped, and `b` undoes the last label. `label --round 2` is the week 3 blind relabel of 50 test postings. It never shows your first answers or any weak label.
+
+**Key concept: stratified sampling for evaluation.** A random sample of 200 test postings would be mostly Other and Software, giving only a handful of Data postings. Any Data score from those would be noise. Sampling a fixed number per stratum guarantees enough of every class and enough vague titles to score that slice on its own. The strata are weak labels, because hand labels don't exist yet. Your label can still disagree with the weak label, which is exactly what the "weak label agreement" measure counts later.
+
+The test set is still "used once at the end": labeling it creates the ground truth, but no model is ever scored on it until week 4.
+
+**Interview questions**
+- *Why stratify the evaluation sample?* So small classes and the vague-title slice have enough examples for a meaningful score and confidence interval. One trade-off: the test set's class mix no longer matches the real one, so per-class and macro scores make sense on it, but raw accuracy doesn't.
+- *Why hide weak labels while labeling?* Anchoring: seeing a suggested label pulls your answer toward it, which would inflate weak-label agreement and copy rule mistakes into the ground truth.
+- *Why shuffle validation and test postings together?* People label differently over time as they get tired or settle into habits. Mixing the splits means any drift affects both equally, instead of making the test set systematically different from validation.
