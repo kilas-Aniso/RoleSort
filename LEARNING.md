@@ -36,3 +36,16 @@ Reviewing the rules' output by eye found real bugs, so the tests include those t
 - *What is weak supervision?* Training on labels from cheap, imperfect sources (rules, heuristics, other models) instead of hand labels. You trade label quality for quantity and then measure how noisy the labels are against a small hand-labeled set.
 - *Why not train on hand labels only?* 300 hand labels is enough to evaluate on, not to train a neural network on. Weak labels give thousands of training examples; the hand labels judge whether training on them worked.
 - *Why do two matching classes make a title vague instead of picking one?* A conflicting title ("Software Engineer, AI") is exactly the case the rules can't decide. Guessing would add wrong labels to training. Leaving it out keeps the training labels cleaner, and those postings become useful test cases.
+
+## Week 1, task 5 (done before task 4): dedup and company split (2026-12-13)
+
+**What we built.** `rolesort/split.py` merges duplicates and splits by company. It treats postings from one company with the same description as one posting (the same job listed in several cities), which took 10,042 postings to 9,485. It then tries 20,000 seeded random assignments of whole companies to train, validation and test. It keeps the one whose validation and test pools come closest to 10% and 20% of every category, while having enough of each to hand-label. Result: 34 train companies, 5 validation, 10 test. Training has 254 AI/ML, 1,426 Software, 118 Data and 2,938 Other weak-labeled postings, and the test pool has 551 vague-title postings to sample from. The split's posting IDs are committed in `splits/`, and their hashes are in `reports/split_summary.json`.
+
+**Key concept: leakage.** Leakage is when information from the test set reaches training, so the score measures memory instead of skill. Here there are two routes. Duplicates: the same posting in train and test would be a free answer. Company templates: every Stripe posting starts with the same "About Stripe" text, so a random split lets the model learn "this company's postings are usually Software". Splitting by company means test scores show how the model does on companies it has never seen, which is the real use case.
+
+The split only used weak labels and title vagueness, never hand labels or model scores. So choosing it can't tune anything to the test set.
+
+**Interview questions**
+- *Why split by company instead of randomly?* Postings from one company share boilerplate and team names. A random split puts near-identical text on both sides, so test scores go up without the model getting any better. A company split tests on unseen companies, like real use.
+- *Why dedup before splitting?* A duplicate on both sides of a split is a test answer the model has already seen. Within training, duplicates also over-weight whichever jobs a company posts in many cities.
+- *How do you prove the test set didn't change?* The split is seeded and its posting IDs are committed with a SHA-256 hash per split. The script refuses to overwrite an existing split without `--force`.

@@ -1,0 +1,91 @@
+{
+  "exported_postings": 10042,
+  "unique_postings": 9485,
+  "duplicates_merged": 557,
+  "seed": 13,
+  "companies": {
+    "train": [
+      "Affirm",
+      "Brex",
+      "Cohere",
+      "Coinbase",
+      "Databricks",
+      "Decagon",
+      "ElevenLabs",
+      "Figma",
+      "Fivetran",
+      "Float",
+      "GitLab",
+      "Gusto",
+      "Harvey",
+      "Hex",
+      "Hootsuite",
+      "Klue",
+      "Lightspeed",
+      "Lyft",
+      "Mercury",
+      "MongoDB",
+      "Notion",
+      "OpenAI",
+      "Perplexity",
+      "Pinterest",
+      "Reddit",
+      "Robinhood",
+      "Scale AI",
+      "Sierra",
+      "StackAdapt",
+      "Stripe",
+      "Twilio",
+      "Waymo",
+      "Wealthsimple",
+      "Writer"
+    ],
+    "val": [
+      "Airbnb",
+      "Asana",
+      "Nuro",
+      "Ramp",
+      "Samsara"
+    ],
+    "test": [
+      "Anthropic",
+      "Chime",
+      "Clearco",
+      "Datadog",
+      "Duolingo",
+      "Instacart",
+      "Khan Academy",
+      "Modal",
+      "Okta",
+      "Roblox"
+    ]
+  },
+  "counts": {
+    "train": {
+      "AI/ML": 254,
+      "Software": 1426,
+      "Data": 118,
+      "Other": 2938,
+      "vague": 1997
+    },
+    "val": {
+      "AI/ML": 33,
+      "Software": 167,
+      "Data": 15,
+      "Other": 345,
+      "vague": 245
+    },
+    "test": {
+      "AI/ML": 73,
+      "Software": 489,
+      "Data": 32,
+      "Other": 802,
+      "vague": 551
+    }
+  },
+  "posting_id_sha256": {
+    "train": "f18bb7e970177b3267663b89d92cfdc2d8ca78a3e4bcb5489242620132002539",
+    "val": "fd02cbebc18c1cc3cbbf46f33eb6ca9a37a2b97226ab6c27e5661e156e31090c",
+    "test": "fc562875143a946018c621a7617efc5ddbb92b6711f79d1680947613e22a2390"
+  }
+}
