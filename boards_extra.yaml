@@ -1,0 +1,37 @@
+# Extra boards for RoleSort only (InternshipWatch's own config is not changed).
+# Added 2026-12-13 because InternshipWatch's 17 boards gave too few AI/ML and Data
+# titles for training (plan risk: "Too few Data or AI/ML postings").
+# Same format as InternshipWatch's config.yaml.
+companies:
+  - {name: Airbnb, url: https://boards.greenhouse.io/airbnb}
+  - {name: Reddit, url: https://boards.greenhouse.io/reddit}
+  - {name: Coinbase, url: https://boards.greenhouse.io/coinbase}
+  - {name: Robinhood, url: https://boards.greenhouse.io/robinhood}
+  - {name: Figma, url: https://boards.greenhouse.io/figma}
+  - {name: Twilio, url: https://boards.greenhouse.io/twilio}
+  - {name: Affirm, url: https://boards.greenhouse.io/affirm}
+  - {name: Brex, url: https://boards.greenhouse.io/brex}
+  - {name: Scale AI, url: https://boards.greenhouse.io/scaleai}
+  - {name: Anthropic, url: https://boards.greenhouse.io/anthropic}
+  - {name: Fivetran, url: https://boards.greenhouse.io/fivetran}
+  - {name: Datadog, url: https://boards.greenhouse.io/datadog}
+  - {name: Samsara, url: https://boards.greenhouse.io/samsara}
+  - {name: Instacart, url: https://boards.greenhouse.io/instacart}
+  - {name: GitLab, url: https://boards.greenhouse.io/gitlab}
+  - {name: Asana, url: https://boards.greenhouse.io/asana}
+  - {name: Okta, url: https://boards.greenhouse.io/okta}
+  - {name: Waymo, url: https://boards.greenhouse.io/waymo}
+  - {name: Duolingo, url: https://boards.greenhouse.io/duolingo}
+  - {name: Chime, url: https://boards.greenhouse.io/chime}
+  - {name: Gusto, url: https://boards.greenhouse.io/gusto}
+  - {name: Nuro, url: https://boards.greenhouse.io/nuro}
+  - {name: OpenAI, url: https://jobs.ashbyhq.com/openai}
+  - {name: Notion, url: https://jobs.ashbyhq.com/notion}
+  - {name: Ramp, url: https://jobs.ashbyhq.com/ramp}
+  - {name: Hex, url: https://jobs.ashbyhq.com/hex}
+  - {name: Perplexity, url: https://jobs.ashbyhq.com/perplexity}
+  - {name: ElevenLabs, url: https://jobs.ashbyhq.com/elevenlabs}
+  - {name: Modal, url: https://jobs.ashbyhq.com/modal}
+  - {name: Sierra, url: https://jobs.ashbyhq.com/sierra}
+  - {name: Decagon, url: https://jobs.ashbyhq.com/decagon}
+  - {name: Writer, url: https://jobs.ashbyhq.com/writer}

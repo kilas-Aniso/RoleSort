@@ -23,3 +23,16 @@ One entry per task: what was built, the key concept in plain words, and intervie
 - *Why not just add a description field to InternshipWatch?* That would change a deployed tool for a feature it doesn't need, and grow its database. Wrapping the scraper reuses all its parsing and error handling without touching it, and a local-only test fails if InternshipWatch's scraper interface changes.
 - *Why are the tests offline?* CI can't depend on 17 live job boards or on another repo being present. The tests feed canned API payloads to a fake scraper, so they check the parsing logic every time and never flake on the network.
 - *Why is the scraped text not in the repo?* It belongs to the companies that posted it. The repo stores posting IDs (`source:board:id`), which are enough to look a posting up again.
+
+## Week 1, task 3: labeling guide and weak labels (2026-12-13)
+
+**What we built.** `LABELING_GUIDE.md` (a draft for you to edit): one question ("what does this person spend most of their time doing?"), the four classes, 10 hard-case rules and examples. `rolesort/weak_labels.py`: keyword rules that give a title a label only when exactly one class matches. Titles naming a description-dependent role (Solutions Architect, Forward Deployed Engineer, Member of Technical Staff) or matching two classes are *vague* and never used for training. Counts on 10,042 postings: AI/ML 383, Software 2,170, Data 168, Other 4,390, vague 2,931 (`reports/weak_labels_summary.json`).
+
+**Key concept: weak supervision.** Hand-labeling 10,000 postings is impossible, but titles like "Data Analyst" already say the class. Cheap, noisy rules turn those into thousands of training labels. The trade-offs: (1) the labels are wrong sometimes (for example, "AI" in "AI Transformation Leader"), so we measure noise against hand labels later; (2) the rules only cover clear titles, so the model trains on a different kind of posting from the vague ones it's judged on; (3) class imbalance comes from the rules plus the data (Other is 26× Data), so training will need class weights. Removing the title from the model input is what forces the model to learn from the description instead of re-learning the rules.
+
+Reviewing the rules' output by eye found real bugs, so the tests include those titles as regression cases.
+
+**Interview questions**
+- *What is weak supervision?* Training on labels from cheap, imperfect sources (rules, heuristics, other models) instead of hand labels. You trade label quality for quantity and then measure how noisy the labels are against a small hand-labeled set.
+- *Why not train on hand labels only?* 300 hand labels is enough to evaluate on, not to train a neural network on. Weak labels give thousands of training examples; the hand labels judge whether training on them worked.
+- *Why do two matching classes make a title vague instead of picking one?* A conflicting title ("Software Engineer, AI") is exactly the case the rules can't decide. Guessing would add wrong labels to training. Leaving it out keeps the training labels cleaner, and those postings become useful test cases.

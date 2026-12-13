@@ -171,3 +171,24 @@ def test_internshipwatch_scrapers_still_have_what_we_rely_on():
         assert scraper.source == source
         assert ep.board_key(scraper) == "acme"
         assert hasattr(scraper, "api_url") and hasattr(scraper, "_get_json")
+
+
+def test_all_boards_merges_configs_and_drops_repeated_urls(tmp_path):
+    first = tmp_path / "a.yaml"
+    first.write_text("companies:\n  - {name: A, url: https://boards.greenhouse.io/a}\n")
+    second = tmp_path / "b.yaml"
+    second.write_text(
+        "companies:\n"
+        "  - {name: A again, url: https://boards.greenhouse.io/A/}\n"
+        "  - {name: B, url: https://jobs.ashbyhq.com/b}\n"
+    )
+    missing = tmp_path / "missing.yaml"
+    assert ep.all_boards([first, second, missing]) == [
+        ("A", "https://boards.greenhouse.io/a"),
+        ("B", "https://jobs.ashbyhq.com/b"),
+    ]
+
+
+def test_extra_boards_file_is_valid():
+    boards = ep.load_boards(ep.DEFAULT_EXTRA_BOARDS)
+    assert boards and all(url.startswith("https://") for _, url in boards)

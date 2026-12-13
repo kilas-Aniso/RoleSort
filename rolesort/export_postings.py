@@ -1,5 +1,8 @@
 """Export job postings, with full descriptions, from the boards InternshipWatch watches.
 
+Also reads ``boards_extra.yaml`` (RoleSort-only extra boards, same format) unless
+``--no-extra-boards`` is given.
+
 Reuses InternshipWatch's code instead of rewriting it:
 - its ``config.yaml`` board list,
 - ``monitor.detector.get_scraper`` to build the right scraper for each board URL,
@@ -41,6 +44,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_IW_DIR = REPO_ROOT.parent / "internshipwatch"
 DEFAULT_OUT = REPO_ROOT / "data" / "postings.jsonl"
 DEFAULT_SUMMARY = REPO_ROOT / "reports" / "export_summary.json"
+DEFAULT_EXTRA_BOARDS = REPO_ROOT / "boards_extra.yaml"
 
 API_SOURCES = ("greenhouse", "lever", "ashby")
 
@@ -234,13 +238,34 @@ def write_jsonl(postings: Iterable[Posting], path: Path) -> None:
     tmp.replace(path)
 
 
-def export(iw_dir: Path, out: Path, summary_path: Path, workers: int = 8) -> dict:
+def all_boards(config_paths: Iterable[Path]) -> list[tuple[str, str]]:
+    """Boards from several config files, in order, with repeated URLs dropped."""
+    seen, boards = set(), []
+    for path in config_paths:
+        if not path.is_file():
+            continue
+        for company, url in load_boards(path):
+            key = url.rstrip("/").lower()
+            if key not in seen:
+                seen.add(key)
+                boards.append((company, url))
+    return boards
+
+
+def export(
+    iw_dir: Path,
+    out: Path,
+    summary_path: Path,
+    extra_boards: Path | None = DEFAULT_EXTRA_BOARDS,
+    workers: int = 8,
+) -> dict:
     """Fetch every enabled API board in parallel; one board failing never stops the rest."""
     detector = import_internshipwatch(iw_dir)
     fetched_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
     scrapers, skipped = [], []
-    for company, url in load_boards(iw_dir / "config.yaml"):
+    configs = [iw_dir / "config.yaml"] + ([extra_boards] if extra_boards else [])
+    for company, url in all_boards(configs):
         platform = detector.detect_platform(url)
         if platform not in API_SOURCES:
             skipped.append(f"{company} ({platform})")
@@ -274,9 +299,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--internshipwatch-dir", type=Path, default=DEFAULT_IW_DIR)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--summary", type=Path, default=DEFAULT_SUMMARY)
+    parser.add_argument("--extra-boards", type=Path, default=DEFAULT_EXTRA_BOARDS)
+    parser.add_argument("--no-extra-boards", action="store_true", help="InternshipWatch boards only")
     args = parser.parse_args(argv)
 
-    summary = export(args.internshipwatch_dir.resolve(), args.out, args.summary)
+    extra = None if args.no_extra_boards else args.extra_boards
+    summary = export(args.internshipwatch_dir.resolve(), args.out, args.summary, extra)
     print(
         f"\n{summary['total_postings']} postings from {len(summary['by_company'])} companies; "
         f"{summary['empty_descriptions']} with no description; "

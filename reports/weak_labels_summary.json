@@ -1,0 +1,15 @@
+{
+  "total": 10042,
+  "by_weak_label": {
+    "AI/ML": 383,
+    "Software": 2170,
+    "Data": 168,
+    "Other": 4390,
+    "vague": 2931
+  },
+  "vague_by_reason": {
+    "pattern": 1320,
+    "conflict": 535,
+    "no_match": 1076
+  }
+}
