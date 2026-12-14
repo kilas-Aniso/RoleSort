@@ -4,8 +4,11 @@
     python -m rolesort.label_tool label --set validation   # the 100 validation postings first
     python -m rolesort.label_tool label --set test         # the 200 test postings later
     python -m rolesort.label_tool label             # all 300 (resumes where you stopped)
-    python -m rolesort.label_tool label --round 2   # week 3: relabel 50 test postings blind
+    python -m rolesort.label_tool label --checks    # the 40 hand checks of suggested labels
     python -m rolesort.label_tool status            # progress counts
+
+In --checks mode you choose your label first; only then the tool shows the
+suggested label and where it came from (department or llm). Press any key to go on.
 
 Keys: 1 AI/ML, 2 Software, 3 Data, 4 Other, s skip, b back one, q save and quit.
 
@@ -21,8 +24,9 @@ affects both the same way.
 
 Files (in labels/, committed: posting IDs and labels only, no text):
     to_label.csv      the 300 postings, in labeling order
-    hand_labels.csv   your round-1 labels
-    relabel.csv       your round-2 labels (agreement check)
+    hand_labels.csv   hand labels (if any)
+    checks.csv        the 40 postings to check (picked by suggest_labels)
+    check_labels.csv  your hand-check labels
 """
 
 from __future__ import annotations
@@ -45,7 +49,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 FROZEN = REPO_ROOT / "data" / "frozen" / "postings.jsonl"
 LABELS_DIR = REPO_ROOT / "labels"
 TO_LABEL = LABELS_DIR / "to_label.csv"
-ROUND_FILES = {1: LABELS_DIR / "hand_labels.csv", 2: LABELS_DIR / "relabel.csv"}
+HAND_LABELS = LABELS_DIR / "hand_labels.csv"
+CHECKS = LABELS_DIR / "checks.csv"
+CHECK_LABELS = LABELS_DIR / "check_labels.csv"
+SUGGESTED = LABELS_DIR / "suggested_labels.csv"
 
 SEED = 13
 # Postings to hand-label per split and category (weak label, or "vague" title).
@@ -53,7 +60,6 @@ SAMPLE_PLAN = {
     "val": {"vague": 40, "AI/ML": 12, "Software": 12, "Data": 25, "Other": 11},
     "test": {"vague": 80, "AI/ML": 30, "Software": 30, "Data": 30, "Other": 30},
 }
-RELABEL_COUNT = 50
 
 KEYMAP = {"1": "AI/ML", "2": "Software", "3": "Data", "4": "Other", "s": "SKIP"}
 FIELDS = ["posting_id", "label", "labeled_at"]
@@ -75,16 +81,6 @@ def sample_for_labeling(records: list[dict], seed: int = SEED) -> list[dict]:
             chosen += [{"posting_id": r["posting_id"], "split": split} for r in rng.sample(groups[cat], n)]
     rng.shuffle(chosen)
     return chosen
-
-
-def sample_relabel(labeled: list[dict], to_label: list[dict], n: int = RELABEL_COUNT, seed: int = SEED) -> list[dict]:
-    """Choose n labeled test postings (not skipped) for the blind relabel round."""
-    test_ids = {r["posting_id"] for r in to_label if r["split"] == "test"}
-    eligible = sorted(r["posting_id"] for r in labeled if r["posting_id"] in test_ids and r["label"] != "SKIP")
-    if len(eligible) < n:
-        raise ValueError(f"only {len(eligible)} labeled test postings, need {n}")
-    picked = random.Random(seed + 1).sample(eligible, n)
-    return [{"posting_id": pid, "split": "test"} for pid in picked]
 
 
 # ------------------------------------------------------------- label state
@@ -159,6 +155,15 @@ def render(posting: dict, done: int, total: int) -> str:
     )
 
 
+def reveal(choice: str, suggestion: dict | None) -> str:
+    """Shown in --checks mode after you choose: your label next to the suggestion."""
+    if suggestion is None:
+        return f"\nYou: {choice}. (No suggestion found.)  Press any key."
+    mark = "same" if choice == suggestion["label"] else "DIFFERENT"
+    return (f"\nYou: {choice}   Suggested: {suggestion['label']} (from {suggestion['source']})   "
+            f"[{mark}]  Press any key.")
+
+
 SETS = {"validation": "val", "test": "test"}
 
 
@@ -169,16 +174,20 @@ def filter_queue(queue: list[dict], set_name: str) -> list[dict]:
     return [r for r in queue if r["split"] == SETS[set_name]]
 
 
-def run_labeling(round_no: int, set_name: str = "all") -> None:
+def run_labeling(set_name: str = "all", checks: bool = False) -> None:
     postings = {r["posting_id"]: r for r in map(json.loads, FROZEN.open(encoding="utf-8"))}
-    to_label = read_csv(TO_LABEL)
-    if not to_label:
-        raise SystemExit("No labels/to_label.csv yet. Run: python -m rolesort.label_tool sample")
-    queue = filter_queue(to_label, set_name)
-    if round_no == 2:  # the relabel round is always 50 test postings
-        queue = sample_relabel(read_csv(ROUND_FILES[1]), to_label)
-
-    path = ROUND_FILES[round_no]
+    if checks:
+        queue = read_csv(CHECKS)
+        if not queue:
+            raise SystemExit("No labels/checks.csv yet. Run: python -m rolesort.suggest_labels pick-checks")
+        path = CHECK_LABELS
+        suggestions = {r["posting_id"]: r for r in read_csv(SUGGESTED)}
+    else:
+        to_label = read_csv(TO_LABEL)
+        if not to_label:
+            raise SystemExit("No labels/to_label.csv yet. Run: python -m rolesort.label_tool sample")
+        queue = filter_queue(to_label, set_name)
+        path = HAND_LABELS
     labels = read_csv(path)
     while True:
         todo = remaining(queue, labels)
@@ -195,16 +204,21 @@ def run_labeling(round_no: int, set_name: str = "all") -> None:
             print(f"\nSaved. {len(queue) - len(remaining(queue, labels))}/{len(queue)} done.")
             return
         write_csv(path, labels, FIELDS)  # save after every key, so nothing is lost
+        if checks and action == "label":  # suggestion only after your choice is saved
+            print(reveal(labels[-1]["label"], suggestions.get(current["posting_id"])), end="", flush=True)
+            read_key()
 
 
 def status() -> None:
     to_label = read_csv(TO_LABEL)
     split_of = {r["posting_id"]: r["split"] for r in to_label}
-    for round_no, path in ROUND_FILES.items():
+    for name, path in (("hand labels", HAND_LABELS), ("hand checks", CHECK_LABELS)):
         labels = read_csv(path)
         per_split = Counter(split_of.get(r["posting_id"], "?") for r in labels)
-        print(f"round {round_no}: {len(labels)} labeled ({dict(per_split)}), "
+        print(f"{name}: {len(labels)} labeled ({dict(per_split)}), "
               f"{sum(r['label'] == 'SKIP' for r in labels)} skipped")
+    if read_csv(CHECKS):
+        print(f"checks to do: {len(read_csv(CHECKS))}")
     print(f"to label: {len(to_label)} ({dict(Counter(r['split'] for r in to_label))})")
 
 
@@ -214,9 +228,10 @@ def main(argv: list[str] | None = None) -> None:
     sample = sub.add_parser("sample", help="choose the postings to label (once)")
     sample.add_argument("--force", action="store_true")
     label = sub.add_parser("label", help="label postings one key at a time")
-    label.add_argument("--round", type=int, choices=(1, 2), default=1)
     label.add_argument("--set", choices=("all", *SETS), default="all",
-                       help="label only the validation or test postings (round 1)")
+                       help="label only the validation or test postings")
+    label.add_argument("--checks", action="store_true",
+                       help="hand-check the 40 suggested labels (suggestion shown after you choose)")
     sub.add_parser("status", help="show progress")
     args = parser.parse_args(argv)
 
@@ -228,7 +243,7 @@ def main(argv: list[str] | None = None) -> None:
         write_csv(TO_LABEL, rows, ["posting_id", "split"])
         print(f"Wrote {len(rows)} postings to {TO_LABEL}: {dict(Counter(r['split'] for r in rows))}")
     elif args.command == "label":
-        run_labeling(args.round, args.set)
+        run_labeling(args.set, args.checks)
     else:
         status()
 

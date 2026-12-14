@@ -81,17 +81,11 @@ def test_csv_round_trip(tmp_path):
     assert lt.read_csv(tmp_path / "missing.csv") == []
 
 
-def test_relabel_picks_only_labeled_test_postings():
-    to_label = [{"posting_id": f"t{i}", "split": "test"} for i in range(80)] + [
-        {"posting_id": "v1", "split": "val"}
-    ]
-    labeled = [{"posting_id": f"t{i}", "label": "Other"} for i in range(60)]
-    labeled += [{"posting_id": "t60", "label": "SKIP"}, {"posting_id": "v1", "label": "Data"}]
-    picked = lt.sample_relabel(labeled, to_label)
-    ids = {r["posting_id"] for r in picked}
-    assert len(ids) == 50 and "v1" not in ids and "t60" not in ids
-    with pytest.raises(ValueError):
-        lt.sample_relabel(labeled[:10], to_label)
+def test_reveal_shows_suggestion_and_whether_it_matches():
+    text = lt.reveal("Data", {"label": "AI/ML", "source": "llm"})
+    assert "Suggested: AI/ML (from llm)" in text and "DIFFERENT" in text
+    assert "[same]" in lt.reveal("Other", {"label": "Other", "source": "department"})
+    assert "No suggestion" in lt.reveal("Other", None)
 
 
 def test_render_shows_company_location_description_only():
