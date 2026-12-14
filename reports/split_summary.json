@@ -6,86 +6,86 @@
   "companies": {
     "train": [
       "Affirm",
+      "Anthropic",
+      "Asana",
       "Brex",
+      "Chime",
+      "Clearco",
       "Cohere",
-      "Coinbase",
       "Databricks",
+      "Datadog",
       "Decagon",
       "ElevenLabs",
-      "Figma",
-      "Fivetran",
-      "Float",
       "GitLab",
-      "Gusto",
-      "Harvey",
       "Hex",
       "Hootsuite",
       "Klue",
-      "Lightspeed",
       "Lyft",
       "Mercury",
-      "MongoDB",
+      "Modal",
       "Notion",
-      "OpenAI",
+      "Okta",
       "Perplexity",
-      "Pinterest",
+      "Ramp",
       "Reddit",
-      "Robinhood",
+      "Roblox",
+      "Samsara",
       "Scale AI",
       "Sierra",
       "StackAdapt",
       "Stripe",
       "Twilio",
       "Waymo",
-      "Wealthsimple",
       "Writer"
     ],
     "val": [
       "Airbnb",
-      "Asana",
-      "Nuro",
-      "Ramp",
-      "Samsara"
+      "Duolingo",
+      "Fivetran",
+      "Lightspeed",
+      "MongoDB",
+      "Pinterest"
     ],
     "test": [
-      "Anthropic",
-      "Chime",
-      "Clearco",
-      "Datadog",
-      "Duolingo",
+      "Coinbase",
+      "Figma",
+      "Float",
+      "Gusto",
+      "Harvey",
       "Instacart",
       "Khan Academy",
-      "Modal",
-      "Okta",
-      "Roblox"
+      "Nuro",
+      "OpenAI",
+      "Robinhood",
+      "Wealthsimple"
     ]
   },
   "counts": {
     "train": {
-      "AI/ML": 254,
-      "Software": 1426,
-      "Data": 118,
-      "Other": 2938,
-      "vague": 1997
+      "AI/ML": 225,
+      "Software": 1378,
+      "Data": 102,
+      "Other": 2744,
+      "vague": 1904
     },
     "val": {
-      "AI/ML": 33,
-      "Software": 167,
-      "Data": 15,
-      "Other": 345,
-      "vague": 245
+      "AI/ML": 44,
+      "Software": 234,
+      "Data": 30,
+      "Other": 514,
+      "vague": 303
     },
     "test": {
-      "AI/ML": 73,
-      "Software": 489,
-      "Data": 32,
-      "Other": 802,
-      "vague": 551
+      "AI/ML": 91,
+      "Software": 470,
+      "Data": 33,
+      "Other": 827,
+      "vague": 586
     }
   },
   "posting_id_sha256": {
-    "train": "f18bb7e970177b3267663b89d92cfdc2d8ca78a3e4bcb5489242620132002539",
-    "val": "fd02cbebc18c1cc3cbbf46f33eb6ca9a37a2b97226ab6c27e5661e156e31090c",
-    "test": "fc562875143a946018c621a7617efc5ddbb92b6711f79d1680947613e22a2390"
+    "train": "666805492a31be2e5daf1a5b8436da69ffbad946fa0ade88989f273e4ec6c9f6",
+    "val": "b5468e2356406092045c3b4982efa0ef63cc37b6e6d9ac2c622433e582e0031c",
+    "test": "0146648ae0d44f5e7dd279d0db3695ff3f2bb59752d4de5b50920ce7b8e4290f"
   }
 }

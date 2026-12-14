@@ -62,3 +62,15 @@ The test set is still "used once at the end": labeling it creates the ground tru
 - *Why stratify the evaluation sample?* So small classes and the vague-title slice have enough examples for a meaningful score and confidence interval. One trade-off: the test set's class mix no longer matches the real one, so per-class and macro scores make sense on it, but raw accuracy doesn't.
 - *Why hide weak labels while labeling?* Anchoring: seeing a suggested label pulls your answer toward it, which would inflate weak-label agreement and copy rule mistakes into the ground truth.
 - *Why shuffle validation and test postings together?* People label differently over time as they get tired or settle into habits. Mixing the splits means any drift affects both equally, instead of making the test set systematically different from validation.
+
+## Week 1 follow-up: resplit, hidden titles, label by set (2026-12-13)
+
+**What changed.** The company split was redone, before any labels existed, so validation has 30 clear Data postings to sample 25 from. The labeling tool hides titles and can label just the validation set (`label --set validation`). The guide has the rule for Data Scientist roles.
+
+**Key concept: you can change the split only while nothing depends on it.** Redoing a split after labeling or training would throw away work and, worse, could be a way of picking the split that flatters the model. Done now, it only changes which companies are held out, and the choice used weak labels alone. The change is recorded with its reason and its cost (fewer Data and AI/ML training examples), so it's visible later.
+
+**Why hide the title?** With the title visible, clear-title postings get labeled by reading the title, so your labels and the weak labels agree more than they really should. Without it, you label from the description, the same input the model gets. So your labels measure what the model is supposed to be able to do.
+
+**Interview questions**
+- *Why did you resplit, and why was it OK?* Validation had too few Data postings for a stable Data score. Nothing had been labeled or trained, the split only used title-based labels, and the change and its cost were recorded before any results existed.
+- *Why label validation before test?* Week 2 needs validation labels to compare models, while test labels aren't needed until the final run. Labeling validation first unblocks the work without touching the test set.

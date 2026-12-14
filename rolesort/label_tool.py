@@ -1,19 +1,21 @@
 """Hand-labeling tool: choose which postings to label, then label them one key at a time.
 
     python -m rolesort.label_tool sample            # once: pick the 300 postings
-    python -m rolesort.label_tool label             # label them (resumes where you stopped)
+    python -m rolesort.label_tool label --set validation   # the 100 validation postings first
+    python -m rolesort.label_tool label --set test         # the 200 test postings later
+    python -m rolesort.label_tool label             # all 300 (resumes where you stopped)
     python -m rolesort.label_tool label --round 2   # week 3: relabel 50 test postings blind
     python -m rolesort.label_tool status            # progress counts
 
 Keys: 1 AI/ML, 2 Software, 3 Data, 4 Other, s skip, b back one, q save and quit.
 
 Sampling (seeded, from the frozen split):
-- validation: 100 postings from validation companies, 40 with vague titles and
-  15 of each weak-label class
-- test: 200 postings from test companies, 80 with vague titles and 30 of each
+- validation: 100 postings from validation companies: 40 with vague titles,
+  25 Data, 12 AI/ML, 12 Software and 11 Other by weak label
+- test: 200 postings from test companies: 80 with vague titles and 30 of each
   weak-label class
 Weak labels are used only to make sure every class shows up. They are never
-shown while labeling, and your label follows the description, not the weak label.
+shown while labeling, and neither is the posting title, and your label follows the description, not the weak label.
 The two splits are shuffled together, so any drift in how you label as you go
 affects both the same way.
 
@@ -46,9 +48,10 @@ TO_LABEL = LABELS_DIR / "to_label.csv"
 ROUND_FILES = {1: LABELS_DIR / "hand_labels.csv", 2: LABELS_DIR / "relabel.csv"}
 
 SEED = 13
+# Postings to hand-label per split and category (weak label, or "vague" title).
 SAMPLE_PLAN = {
-    "val": {"vague": 40, "per_class": 15},
-    "test": {"vague": 80, "per_class": 30},
+    "val": {"vague": 40, "AI/ML": 12, "Software": 12, "Data": 25, "Other": 11},
+    "test": {"vague": 80, "AI/ML": 30, "Software": 30, "Data": 30, "Other": 30},
 }
 RELABEL_COUNT = 50
 
@@ -66,8 +69,7 @@ def sample_for_labeling(records: list[dict], seed: int = SEED) -> list[dict]:
     for split, plan in SAMPLE_PLAN.items():
         pool = sorted((r for r in records if r["split"] == split), key=lambda r: r["posting_id"])
         groups = {cat: [r for r in pool if (r["weak_label"] or "vague") == cat] for cat in (*LABELS, "vague")}
-        wanted = {"vague": plan["vague"], **{label: plan["per_class"] for label in LABELS}}
-        for cat, n in wanted.items():
+        for cat, n in plan.items():
             if len(groups[cat]) < n:
                 raise ValueError(f"{split}: only {len(groups[cat])} {cat} postings, need {n}")
             chosen += [{"posting_id": r["posting_id"], "split": split} for r in rng.sample(groups[cat], n)]
@@ -143,6 +145,8 @@ def read_key() -> str:
 
 
 def render(posting: dict, done: int, total: int) -> str:
+    """The labeling screen: company, location and description. The title is hidden
+    on purpose, so you label from the description, the same input the model gets."""
     width = min(shutil.get_terminal_size().columns, 100)
     body = "\n".join(
         textwrap.fill(line, width) if line.strip() else "" for line in posting["description"].splitlines()
@@ -151,17 +155,27 @@ def render(posting: dict, done: int, total: int) -> str:
     keys = "  ".join(f"[{k}] {v}" for k, v in KEYMAP.items()) + "  [b] back  [q] quit"
     return (
         f"{rule}\n{done + 1}/{total}   {posting['company']}   {posting.get('location', '')}\n"
-        f"TITLE: {posting['title']}\n{rule}\n{body}\n{rule}\n{keys}\n> "
+        f"{rule}\n{body}\n{rule}\n{keys}\n> "
     )
 
 
-def run_labeling(round_no: int) -> None:
+SETS = {"validation": "val", "test": "test"}
+
+
+def filter_queue(queue: list[dict], set_name: str) -> list[dict]:
+    """Keep only the postings of one set ("validation" or "test"); "all" keeps everything."""
+    if set_name == "all":
+        return queue
+    return [r for r in queue if r["split"] == SETS[set_name]]
+
+
+def run_labeling(round_no: int, set_name: str = "all") -> None:
     postings = {r["posting_id"]: r for r in map(json.loads, FROZEN.open(encoding="utf-8"))}
     to_label = read_csv(TO_LABEL)
     if not to_label:
         raise SystemExit("No labels/to_label.csv yet. Run: python -m rolesort.label_tool sample")
-    queue = to_label
-    if round_no == 2:
+    queue = filter_queue(to_label, set_name)
+    if round_no == 2:  # the relabel round is always 50 test postings
         queue = sample_relabel(read_csv(ROUND_FILES[1]), to_label)
 
     path = ROUND_FILES[round_no]
@@ -201,6 +215,8 @@ def main(argv: list[str] | None = None) -> None:
     sample.add_argument("--force", action="store_true")
     label = sub.add_parser("label", help="label postings one key at a time")
     label.add_argument("--round", type=int, choices=(1, 2), default=1)
+    label.add_argument("--set", choices=("all", *SETS), default="all",
+                       help="label only the validation or test postings (round 1)")
     sub.add_parser("status", help="show progress")
     args = parser.parse_args(argv)
 
@@ -212,7 +228,7 @@ def main(argv: list[str] | None = None) -> None:
         write_csv(TO_LABEL, rows, ["posting_id", "split"])
         print(f"Wrote {len(rows)} postings to {TO_LABEL}: {dict(Counter(r['split'] for r in rows))}")
     elif args.command == "label":
-        run_labeling(args.round)
+        run_labeling(args.round, args.set)
     else:
         status()
 

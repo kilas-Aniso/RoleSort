@@ -46,11 +46,12 @@ SUMMARY = REPO_ROOT / "reports" / "split_summary.json"
 SPLITS = ("train", "val", "test")
 CATEGORIES = (*LABELS, "vague")
 TARGET_SHARE = {"val": 0.10, "test": 0.20}
-# Minimum postings per category in a pool, so 100 validation and 200 test postings
-# (at least 60 vague) can be sampled for hand-labeling with every class present.
+# Minimum postings per category in a pool. Each is at least what label_tool's
+# SAMPLE_PLAN takes from that pool (a test checks this), so the hand-label sample
+# can always be drawn. Validation needs 25+ clear Data titles (decision 2026-12-13).
 MINIMUMS = {
-    "val": {"AI/ML": 15, "Software": 30, "Data": 10, "Other": 30, "vague": 60},
-    "test": {"AI/ML": 30, "Software": 60, "Data": 20, "Other": 60, "vague": 150},
+    "val": {"AI/ML": 15, "Software": 30, "Data": 30, "Other": 30, "vague": 60},
+    "test": {"AI/ML": 30, "Software": 60, "Data": 30, "Other": 60, "vague": 150},
 }
 MIN_COMPANIES = {"val": 4, "test": 6}
 SEED = 13

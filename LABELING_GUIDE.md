@@ -6,7 +6,7 @@
 
 > **What does the person in this job spend most of their working time doing?**
 
-Read the description, not the title. Pick the one class that covers the most of the day-to-day work. If the work is truly split, pick the class of the work the role is *judged* on, which is usually what "What you'll do" lists first.
+Read the responsibilities and requirements sections. The labeling tool hides the title, so you judge from the same text the model sees. Pick the one class that covers the most of the day-to-day work. If the work is truly split, pick the class of the work the role is *judged* on, which is usually what "What you'll do" lists first.
 
 ## The four classes
 
@@ -21,7 +21,7 @@ Other keys: `s` skip (not English, description missing or unreadable), `b` go ba
 
 ## Hard cases
 
-1. **AI/ML vs Data.** Ask whether the output is a *model in production* or an *insight/dataset*. "Build and deploy fraud models" is AI/ML. "Run A/B tests, define metrics, build dashboards" is Data, even when the title says Data Scientist or the posting mentions Python and statistics. Using ML occasionally for analysis is still Data.
+1. **AI/ML vs Data.** Data Scientist roles count as Data unless the posting is mainly about building ML models, then AI/ML. Ask whether the output is a *model in production* or an *insight/dataset*. "Build and deploy fraud models" is AI/ML. "Run A/B tests, define metrics, build dashboards" is Data, even when the title says Data Scientist or the posting mentions Python and statistics. Using ML occasionally for analysis is still Data.
 2. **AI/ML vs Software.** A software engineer on an "AI team" who builds the product, the APIs or the UI around a model is **Software**. Label AI/ML only when the person trains, evaluates or tunes models, or builds ML-specific infrastructure (training pipelines, feature stores, model serving).
 3. **Data vs Software.** Data pipelines, warehouses, ETL and analytics engineering are **Data**. General backend services that happen to store data (databases as a product feature) are **Software**. Engineers building a database *product* (for example, a query engine) are **Software**.
 4. **Customer-facing technical roles** (Solutions Architect, Sales Engineer, Forward Deployed Engineer, Technical Account Manager, Support Engineer). If the main work is selling, advising, onboarding or supporting customers, label **Other**. If they mainly write production code or build systems for customers (many Forward Deployed Engineer roles), label by what they build: Software, Data or AI/ML.
@@ -52,4 +52,4 @@ Other keys: `s` skip (not English, description missing or unreadable), `b` go ba
 
 ## Changes
 
-- (none yet)
+- 2026-12-13 (before labeling started): Aniso's rules added. Read the responsibilities and requirements sections. Data Scientist roles count as Data unless the posting is mainly about building ML models, then AI/ML. The labeling tool hides titles.

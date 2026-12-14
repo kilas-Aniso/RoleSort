@@ -27,6 +27,8 @@ def test_sample_sizes_and_strata():
     assert sum("-None-" in pid for pid in test_ids) == 80  # vague titles
     for label in LABELS:
         assert sum(f"-{label}-" in pid for pid in test_ids) == 30
+    val_ids = [r["posting_id"] for r in rows if r["split"] == "val"]
+    assert sum("-Data-" in pid for pid in val_ids) == 25
 
 
 def test_sample_never_uses_train_and_has_no_repeats():
@@ -92,9 +94,32 @@ def test_relabel_picks_only_labeled_test_postings():
         lt.sample_relabel(labeled[:10], to_label)
 
 
-def test_render_shows_text_but_no_weak_label():
-    posting = {"company": "Acme", "title": "Engineer", "location": "Remote", "description": "Build things",
-               "weak_label": "Software"}
+def test_render_shows_company_location_description_only():
+    posting = {"company": "Acme", "title": "Summer Student, Technology", "location": "Remote",
+               "description": "Build things", "weak_label": "Software"}
     screen = lt.render(posting, 0, 300)
-    assert "1/300" in screen and "Build things" in screen
+    assert "1/300" in screen and "Acme" in screen and "Remote" in screen and "Build things" in screen
+    assert "Summer Student" not in screen and "title" not in screen.lower()
     assert "weak" not in screen.lower()
+
+
+def test_filter_queue_by_set():
+    queue = [{"posting_id": "a", "split": "val"}, {"posting_id": "b", "split": "test"}]
+    assert [r["posting_id"] for r in lt.filter_queue(queue, "validation")] == ["a"]
+    assert [r["posting_id"] for r in lt.filter_queue(queue, "test")] == ["b"]
+    assert lt.filter_queue(queue, "all") == queue
+
+
+def test_validation_sample_has_25_data_and_100_total():
+    plan = lt.SAMPLE_PLAN["val"]
+    assert plan["Data"] >= 25 and sum(plan.values()) == 100
+    assert sum(lt.SAMPLE_PLAN["test"].values()) == 200 and lt.SAMPLE_PLAN["test"]["vague"] >= 60
+
+
+def test_split_minimums_cover_the_sample_plan():
+    # The company split must leave enough of each category to draw the sample.
+    from rolesort import split as sp
+
+    for split_name, plan in lt.SAMPLE_PLAN.items():
+        for cat, n in plan.items():
+            assert sp.MINIMUMS[split_name][cat] >= n, (split_name, cat)
