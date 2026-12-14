@@ -96,7 +96,8 @@ def test_fetch_board_greenhouse_adds_content_flag_and_joins_descriptions():
 
     postings = ep.fetch_board(scraper, FETCHED)
 
-    assert scraper.requested_urls == ["https://api.example.com/jobs?content=true"]
+    assert scraper.requested_urls[0] == "https://api.example.com/jobs?content=true"
+    assert scraper.requested_urls[1].endswith("/boards/acme/departments")
     assert [p.posting_id for p in postings] == ["greenhouse:acme:1", "greenhouse:acme:2"]
     assert postings[0].description == "Train models"
     assert postings[0].title == "ML Intern"
@@ -192,3 +193,27 @@ def test_all_boards_merges_configs_and_drops_repeated_urls(tmp_path):
 def test_extra_boards_file_is_valid():
     boards = ep.load_boards(ep.DEFAULT_EXTRA_BOARDS)
     assert boards and all(url.startswith("https://") for _, url in boards)
+
+
+def test_greenhouse_department_paths_follow_parents():
+    tree = {"departments": [
+        {"id": 1, "name": "Engineering", "parent_id": None},
+        {"id": 2, "name": "Machine Learning", "parent_id": 1},
+        {"id": 3, "name": "Loop", "parent_id": 4}, {"id": 4, "name": "Cycle", "parent_id": 3},
+    ]}
+    paths = ep.greenhouse_department_paths(tree)
+    assert paths[2] == "Engineering > Machine Learning"
+    assert paths[1] == "Engineering"
+    assert paths[3] == "Cycle > Loop"  # a cycle stops instead of looping forever
+    assert ep.greenhouse_department_paths(None) == {}
+
+
+def test_extract_department_per_source():
+    gh_item = {"departments": [{"id": 2, "name": "Machine Learning"}]}
+    assert ep.extract_department("greenhouse", gh_item, {2: "Engineering > Machine Learning"}) == (
+        "Engineering > Machine Learning", "")
+    assert ep.extract_department("greenhouse", gh_item) == ("Machine Learning", "")  # no tree: leaf name
+    assert ep.extract_department("ashby", {"department": "Research ", "team": "Pretraining"}) == (
+        "Research", "Pretraining")
+    assert ep.extract_department("lever", {"categories": {"department": "Data", "team": "BI"}}) == ("Data", "BI")
+    assert ep.extract_department("ashby", {}) == ("", "")

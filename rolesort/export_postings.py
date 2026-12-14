@@ -63,6 +63,8 @@ class Posting:
     posted_at: str | None
     description: str
     fetched_at: str
+    department: str = ""  # board's department, as a path for Greenhouse ("Engineering > ML")
+    team: str = ""  # Ashby/Lever team, if given
 
 
 # ---------------------------------------------------------------- text helpers
@@ -109,6 +111,39 @@ def extract_description(source: str, item: dict[str, Any]) -> str:
             return normalise_whitespace(plain)
         return html_to_text(item.get("descriptionHtml") or "")
 
+    raise ValueError(f"unsupported source: {source}")
+
+
+def greenhouse_department_paths(tree: object) -> dict[int, str]:
+    """Map Greenhouse department id to its full path, e.g. "Engineering > Machine Learning".
+
+    ``tree`` is the payload of ``/v1/boards/<token>/departments``: a flat list of
+    departments, each with ``id``, ``name`` and ``parent_id``.
+    """
+    items = (tree or {}).get("departments", []) if isinstance(tree, dict) else []
+    by_id = {d["id"]: d for d in items if isinstance(d, dict) and "id" in d}
+    paths: dict[int, str] = {}
+    for dep_id in by_id:
+        names, seen, current = [], set(), by_id.get(dep_id)
+        while current and current["id"] not in seen:  # guard against cycles
+            seen.add(current["id"])
+            names.append((current.get("name") or "").strip())
+            current = by_id.get(current.get("parent_id"))
+        paths[dep_id] = " > ".join(n for n in reversed(names) if n)
+    return paths
+
+
+def extract_department(source: str, item: dict[str, Any], gh_paths: dict[int, str] | None = None) -> tuple[str, str]:
+    """Return (department, team) from one raw API item; "" when the board gives none."""
+    if source == "greenhouse":
+        deps = [d for d in item.get("departments") or [] if isinstance(d, dict)]
+        names = [(gh_paths or {}).get(d.get("id")) or (d.get("name") or "").strip() for d in deps]
+        return " | ".join(n for n in names if n), ""
+    if source == "lever":
+        cats = item.get("categories") if isinstance(item.get("categories"), dict) else {}
+        return (cats.get("department") or "").strip(), (cats.get("team") or "").strip()
+    if source == "ashby":
+        return (item.get("department") or "").strip(), (item.get("team") or "").strip()
     raise ValueError(f"unsupported source: {source}")
 
 
@@ -167,6 +202,14 @@ def fetch_board(scraper: Any, fetched_at: str) -> list[Posting]:
 
     by_id = {str(item.get("id")): item for item in raw_items(source, captured.get("payload"))}
     board = board_key(scraper)
+    gh_paths = None
+    if source == "greenhouse":  # department names come with parents only via a second endpoint
+        try:
+            gh_paths = greenhouse_department_paths(
+                original_get_json(f"https://boards-api.greenhouse.io/v1/boards/{board}/departments")
+            )
+        except Exception:  # departments are optional; leaf names are still kept
+            gh_paths = None
     postings = []
     for job in jobs:
         raw_id = raw_id_for(source, job.job_id)
@@ -183,6 +226,8 @@ def fetch_board(scraper: Any, fetched_at: str) -> list[Posting]:
                 posted_at=job.posted_at,
                 description=extract_description(source, item),
                 fetched_at=fetched_at,
+                department=extract_department(source, item, gh_paths)[0],
+                team=extract_department(source, item, gh_paths)[1],
             )
         )
     return postings
